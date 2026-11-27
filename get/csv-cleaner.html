@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline CSV Cleaner</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#1c2330}
+h1{margin:0 0 4px}small,.muted{color:#667}
+#drop{border:2px dashed #8aa;border-radius:10px;padding:28px;text-align:center;margin:16px 0;background:#f6f9fb;cursor:pointer}
+#drop.over{background:#e2f1ff}
+fieldset{border:1px solid #ccd;border-radius:8px;margin:12px 0;padding:10px 14px}
+label{display:inline-block;margin:3px 14px 3px 0}
+button{font:inherit;padding:9px 16px;border:0;border-radius:7px;background:#0b63ce;color:#fff;cursor:pointer;margin-right:8px}
+button.sec{background:#556}button:disabled{opacity:.4}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid #dde;padding:3px 7px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}th{background:#eef2f6}
+#wrap{overflow:auto;max-height:340px}#stats{font-weight:600;margin:10px 0}
+</style></head><body>
+<h1>Offline CSV Cleaner</h1>
+<small>Runs entirely in this browser tab. Your file is never uploaded: this page works with the internet switched off. Save this page (Ctrl+S) to keep it.</small>
+<div id="drop">Drop a .csv file here, or click to choose one<input type="file" id="file" accept=".csv,.tsv,.txt" hidden></div>
+<div id="ui" hidden>
+<fieldset><legend>Clean-up</legend>
+<label><input type="checkbox" id="oTrim" checked> Trim spaces around values</label>
+<label><input type="checkbox" id="oCollapse" checked> Collapse repeated spaces</label>
+<label><input type="checkbox" id="oEmpty" checked> Remove empty rows</label>
+<label><input type="checkbox" id="oEmail" checked> Lower-case email columns</label>
+<label><input type="checkbox" id="oPhone"> Phone columns: digits only (keeps leading +)</label>
+<label><input type="checkbox" id="oTitle"> Title-Case name columns</label>
+</fieldset>
+<fieldset><legend>Remove duplicates — rows count as duplicates when ALL ticked columns match</legend>
+<div id="cols"></div>
+<label><input type="checkbox" id="oCase" checked> Ignore upper/lower case</label>
+<label><input type="checkbox" id="oPunct"> Ignore spaces &amp; punctuation</label>
+<label>Keep: <select id="oKeep"><option value="first">first occurrence</option><option value="last">last occurrence</option><option value="full">most complete row</option></select></label>
+</fieldset>
+<button id="run">Clean</button>
+<button id="dl" class="sec" disabled>Download cleaned CSV</button>
+<button id="dlr" class="sec" disabled>Download removed rows</button>
+<label><input type="checkbox" id="oBom" checked> Excel-friendly output</label>
+<div id="stats"></div><div id="wrap"><table id="prev"></table></div>
+</div>
+<script id="core">
+function detectDelim(t){var l=t.slice(0,5000).split(/\r?\n/)[0]||'',b=',',m=-1;[',',';','\t','|'].forEach(function(d){var c=l.split(d).length;if(c>m){m=c;b=d}});return b}
+function parseCSV(t,d){if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);d=d||detectDelim(t);var rows=[],row=[],f='',q=false,i=0,n=t.length,c;
+ while(i<n){c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i+=2;continue}q=false;i++;continue}f+=c;i++;continue}
+  if(c==='"'&&f===''){q=true;i++;continue}
+  if(c===d){row.push(f);f='';i++;continue}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';i++;continue}
+  f+=c;i++}
+ if(f!==''||row.length){row.push(f);rows.push(row)}
+ return rows}
+function toCSV(rows,d){d=d||',';var re=new RegExp('["\\r\\n'+(d==='|'?'\\|':d)+']');return rows.map(function(r){return r.map(function(v){v=v==null?'':String(v);return re.test(v)||/^\s|\s$/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(d)}).join('\r\n')+'\r\n'}
+function titleCase(s){return s.toLowerCase().replace(/(^|[\s\-'])([a-zà-ÿ])/g,function(m,a,b){return a+b.toUpperCase()})}
+function colKinds(h){return h.map(function(x){x=String(x).toLowerCase();return /e-?mail/.test(x)?'email':/phone|mobile|tel\b|telephone|cell/.test(x)?'phone':/name|city|town/.test(x)&&!/user|file|domain/.test(x)?'name':''})}
+function cleanRows(rows,o){
+ var head=rows[0],w=head.length,kinds=colKinds(head),body=[],removed=[],st={input:rows.length-1,empty:0,dupes:0,changed:0};
+ for(var i=1;i<rows.length;i++){var r=rows[i].slice();while(r.length<w)r.push('');var ch=false;
+  for(var j=0;j<r.length;j++){var v=r[j],x=v;
+   if(o.trim)x=x.replace(/^[\s ]+|[\s ]+$/g,'');
+   if(o.collapse)x=x.replace(/[ \t ]{2,}/g,' ');
+   if(o.email&&kinds[j]==='email')x=x.toLowerCase();
+   if(o.phone&&kinds[j]==='phone'&&x)x=(x.trim()[0]==='+'?'+':'')+x.replace(/\D/g,'');
+   if(o.title&&kinds[j]==='name')x=titleCase(x);
+   if(x!==v){r[j]=x;ch=true}}
+  if(ch)st.changed++;
+  if(o.empty&&r.every(function(v){return v.trim()===''})){st.empty++;continue}
+  body.push(r)}
+ var keys=o.dedupe||[];
+ if(keys.length){var seen={},out=[];
+  var fill=function(r){return r.filter(function(v){return v!==''}).length};
+  body.forEach(function(r){var k=keys.map(function(j){var v=r[j]||'';if(o.icase)v=v.toLowerCase();if(o.punct)v=v.replace(/[^\p{L}\p{N}]/gu,'');return v}).join('\u0001');
+   if(k.replace(/\u0001/g,'')===''){out.push(r);return}
+   if(!(k in seen)){seen[k]=out.length;out.push(r);return}
+   st.dupes++;var p=seen[k];
+   if(o.keep==='last'||(o.keep==='full'&&fill(r)>fill(out[p]))){removed.push(out[p]);out[p]=r}else removed.push(r)});
+  body=out}
+ st.output=body.length;
+ return {rows:[head].concat(body),removed:[head].concat(removed),stats:st}}
+</script>
+<script>
+var $=function(i){return document.getElementById(i)},data=null,res=null,delim=',',fname='data.csv';
+function load(f){if(!f)return;fname=f.name;var rd=new FileReader();rd.onload=function(){var t=rd.result;delim=detectDelim(t);data=parseCSV(t,delim);if(data.length<2){alert('That file has no data rows.');return}
+ $('ui').hidden=false;var k=colKinds(data[0]);$('cols').innerHTML='';
+ var pre=k.indexOf('email');
+ data[0].forEach(function(h,j){var l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=j;c.checked=j===pre;l.appendChild(c);l.appendChild(document.createTextNode(' '+(h||'column '+(j+1))));$('cols').appendChild(l)});
+ res=null;$('dl').disabled=$('dlr').disabled=true;$('stats').textContent=(data.length-1)+' rows, '+data[0].length+' columns loaded.';show(data)};rd.readAsText(f)}
+function show(rows){var t=$('prev');t.innerHTML='';rows.slice(0,51).forEach(function(r,i){var tr=t.insertRow();r.forEach(function(v){var c=document.createElement(i?'td':'th');c.textContent=v;tr.appendChild(c)})})}
+function save(rows,name){var b=new Blob([($('oBom').checked?'﻿':'')+toCSV(rows,delim)],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+$('drop').onclick=function(){$('file').click()};$('file').onchange=function(e){load(e.target.files[0])};
+$('drop').ondragover=function(e){e.preventDefault();this.className='over'};$('drop').ondragleave=function(){this.className=''};
+$('drop').ondrop=function(e){e.preventDefault();this.className='';load(e.dataTransfer.files[0])};
+$('run').onclick=function(){var d=[].slice.call($('cols').querySelectorAll('input:checked')).map(function(c){return +c.value});
+ res=cleanRows(data,{trim:$('oTrim').checked,collapse:$('oCollapse').checked,empty:$('oEmpty').checked,email:$('oEmail').checked,phone:$('oPhone').checked,title:$('oTitle').checked,dedupe:d,icase:$('oCase').checked,punct:$('oPunct').checked,keep:$('oKeep').value});
+ var s=res.stats;$('stats').textContent=s.input+' rows in → '+s.output+' rows out. Duplicates removed: '+s.dupes+'. Empty rows removed: '+s.empty+'. Rows tidied: '+s.changed+'.';
+ $('dl').disabled=false;$('dlr').disabled=res.removed.length<2;show(res.rows)};
+$('dl').onclick=function(){save(res.rows,fname.replace(/(\.\w+)?$/,'-cleaned.csv'))};
+$('dlr').onclick=function(){save(res.removed,fname.replace(/(\.\w+)?$/,'-removed.csv'))};
+</script></body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline CSV Cleaner — dedupe and tidy contact lists without uploading them</title>
+<meta name="description" content="A single HTML file that removes duplicates and tidies CSV exports in your browser. Nothing is uploaded. $9 one-time.">
+<style>
+body{font:17px/1.6 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#1c2330}
+h1{font-size:34px;line-height:1.2;margin-bottom:8px}h2{margin-top:36px}
+.sub{font-size:20px;color:#445}
+.buy{display:inline-block;background:#0b63ce;color:#fff;padding:14px 26px;border-radius:9px;text-decoration:none;font-weight:600;font-size:19px;margin:18px 0 6px}
+.box{background:#f4f7fa;border-radius:10px;padding:14px 20px;margin:20px 0}
+li{margin:6px 0}small{color:#667}
+</style></head><body>
+<h1>Clean a messy CSV without uploading it anywhere</h1>
+<p class="sub">Offline CSV Cleaner is one small HTML file. Open it in your browser, drop in a customer or mailing-list export, and get back a deduplicated, tidy file. Your data never leaves your computer.</p>
+<a class="buy" id="buy" href="#">Get it — $9, one-time</a><br>
+<small>One file, yours to keep. No account, no subscription, no install.</small>
+
+<h2>What it does</h2>
+<ul>
+<li><b>Removes duplicates</b> by the columns you tick (for example email, or name + phone), ignoring case and optionally spaces and punctuation.</li>
+<li><b>Chooses which copy to keep</b>: the first, the last, or the most complete row.</li>
+<li><b>Tidies values</b>: trims stray spaces, collapses double spaces, lower-cases emails, strips phone numbers to digits, Title-Cases names.</li>
+<li><b>Drops empty rows</b> and pads short ones so every row has the same columns.</li>
+<li><b>Gives you two files</b>: the cleaned list, and the rows it removed, so you can check its work.</li>
+<li>Reads comma, semicolon, tab and pipe separated files, including quoted fields with line breaks. Output opens correctly in Excel.</li>
+</ul>
+
+<div class="box"><b>Why offline?</b> Customer lists contain personal data. Most online "CSV dedupe" sites ask you to upload the file to their server. This tool has no server: it is a page that runs on your machine and works with the internet switched off.</div>
+
+<h2>What it does not do</h2>
+<ul>
+<li>No fuzzy matching ("Jon Smith" vs "John Smith" are different rows).</li>
+<li>No Excel .xlsx files: export to CSV first.</li>
+<li>Very large files (hundreds of MB) are limited by your browser's memory.</li>
+</ul>
+
+<a class="buy" href="#">Get it — $9, one-time</a>
+<p><small>Needs a current version of Chrome, Edge, Firefox or Safari.</small></p>
+</body></html>
